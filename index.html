@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пятигорск — Погода сейчас</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-card: rgba(255, 255, 255, 0.04);
+            --bg-card-hover: rgba(255, 255, 255, 0.08);
+            --text-primary: #e8eaf0;
+            --text-secondary: #8b90a0;
+            --accent: #4f8cff;
+            --accent-glow: rgba(79, 140, 255, 0.3);
+            --warm: #ff6b4f;
+            --cold: #4fc3ff;
+            --border: rgba(255, 255, 255, 0.06);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-orbs {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .bg-orbs .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.15;
+            animation: float 20s ease-in-out infinite;
+        }
+        .bg-orbs .orb:nth-child(1) {
+            width: 500px; height: 500px;
+            background: var(--accent);
+            top: -10%; left: -5%;
+            animation-delay: 0s;
+        }
+        .bg-orbs .orb:nth-child(2) {
+            width: 400px; height: 400px;
+            background: #a855f7;
+            top: 50%; right: -10%;
+            animation-delay: -7s;
+        }
+        .bg-orbs .orb:nth-child(3) {
+            width: 350px; height: 350px;
+            background: var(--cold);
+            bottom: -10%; left: 30%;
+            animation-delay: -14s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -30px) scale(1.05); }
+            66% { transform: translate(-20px, 20px) scale(0.95); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Header */
+        header {
+            padding: 24px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+        .logo-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        .update-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            background: var(--bg-card);
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+        .pulse-dot {
+            width: 8px; height: 8px;
+            background: #22c55e;
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+            50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+        }
+
+        /* Hero */
+        .hero {
+            text-align: center;
+            padding: 48px 0 32px;
+        }
+        .hero-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--accent);
+            background: rgba(79, 140, 255, 0.1);
+            padding: 6px 16px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(79, 140, 255, 0.2);
+        }
+        .hero h1 {
+            font-size: clamp(2.2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.15;
+            margin-bottom: 12px;
+        }
+        .hero h1 .gradient-text {
+            background: linear-gradient(135deg, var(--accent), #a855f7, var(--cold));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero p {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            max-width: 500px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* Main weather card */
+        .weather-main {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+        }
+        .weather-main::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(79, 140, 255, 0.3), transparent);
+        }
+        .weather-main-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 24px;
+        }
+        .weather-left {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+        .weather-icon-wrap {
+            width: 100px; height: 100px;
+            background: linear-gradient(135deg, rgba(79, 140, 255, 0.15), rgba(168, 85, 247, 0.1));
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            flex-shrink: 0;
+        }
+        .temp-block .temp-value {
+            font-size: 3.5rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1;
+        }
+        .temp-block .temp-value .unit {
+            font-size: 1.5rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            vertical-align: super;
+        }
+        .temp-block .weather-desc {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            text-transform: capitalize;
+        }
+        .temp-block .feels-like {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+        .weather-right {
+            display: flex;
+            gap: 32px;
+        }
+        .weather-stat {
+            text-align: center;
+        }
+        .weather-stat .stat-icon {
+            font-size: 1.4rem;
+            margin-bottom: 4px;
+        }
+        .weather-stat .stat-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+        .weather-stat .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* Grid cards */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            transition: background 0.3s, transform 0.3s;
+        }
+        .card:hover {
+            background: var(--bg-card-hover);
+            transform: translateY(-2px);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        .card-header .card-icon {
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        .card-header .card-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+        .card .card-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+        .card .card-sub {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Icon backgrounds */
+        .icon-blue { background: rgba(79, 140, 255, 0.12); }
+        .icon-purple { background: rgba(168, 85, 247, 0.12); }
+        .icon-cyan { background: rgba(79, 195, 255, 0.12); }
+        .icon-green { background: rgba(34, 197, 94, 0.12); }
+        .icon-orange { background: rgba(255, 159, 67, 0.12); }
+        .icon-pink { background: rgba(255, 107, 79, 0.12); }
+
+        /* Forecast */
+        .forecast-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 28px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(20px);
+        }
+        .forecast-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .forecast-row {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+        .forecast-item {
+            flex: 0 0 auto;
+            min-width: 80px;
+            text-align: center;
+            padding: 16px 12px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border);
+            transition: background 0.3s;
+        }
+        .forecast-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .forecast-item.active {
+            background: rgba(79, 140, 255, 0.1);
+            border-color: rgba(79, 140, 255, 0.3);
+        }
+        .forecast-item .fc-time {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        .forecast-item .fc-icon {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+        }
+        .forecast-item .fc-temp {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* Progress bar for humidity, etc */
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 2px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+        .progress-bar .fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 1s ease;
+        }
+        .fill-blue { background: linear-gradient(90deg, var(--accent), var(--cold)); }
+        .fill-green { background: linear-gradient(90deg, #22c55e, #4ade80); }
+        .fill-orange { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 32px 0;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+        footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, var(--bg-card) 25%, rgba(255,255,255,0.06) 50%, var(--bg-card) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 8px;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .weather-main { padding: 24px; }
+            .weather-main-inner { flex-direction: column; align-items: flex-start; }
+            .weather-right { gap: 20px; }
+            .hero h1 { font-size: 2rem; }
+            header { flex-direction: column; gap: 12px; }
+        }
+        @media (max-width: 480px) {
+            .weather-right { flex-wrap: wrap; }
+            .grid { grid-template-columns: 1fr 1fr; }
+        }
+
+        /* Fade-in animation */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeInUp 0.6s ease forwards;
+        }
+        .fade-in:nth-child(2) { animation-delay: 0.1s; }
+        .fade-in:nth-child(3) { animation-delay: 0.2s; }
+        .fade-in:nth-child(4) { animation-delay: 0.3s; }
+        @keyframes fadeInUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Temp color */
+        .temp-cold { color: var(--cold); }
+        .temp-warm { color: var(--warm); }
+        .temp-neutral { color: var(--text-primary); }
+    </style>
+</head>
+<body>
+    <div class="bg-orbs">
+        <div class="orb"></div>
+        <div class="orb"></div>
+        <div class="orb"></div>
+    </div>
+
+    <div class="container">
+        <header class="fade-in">
+            <div class="logo">
+                <div class="logo-icon">⛰️</div>
+                <span>Пятигорск</span>
+            </div>
+            <div class="update-badge">
+                <div class="pulse-dot"></div>
+                <span id="update-time">Обновление...</span>
+            </div>
+        </header>
+
+        <section class="hero fade-in">
+            <div class="hero-label">📍 Ставропольский край, Россия</div>
+            <h1>Погода в <span class="gradient-text">Пятигорске</span></h1>
+            <p>Актуальные данные с автоматическим обновлением каждые 10 минут</p>
+        </section>
+
+        <div class="weather-main fade-in" id="weather-main">
+            <div class="weather-main-inner">
+                <div class="weather-left">
+                    <div class="weather-icon-wrap" id="main-icon">--</div>
+                    <div class="temp-block">
+                        <div class="temp-value" id="main-temp"><span class="skeleton" style="display:inline-block;width:100px;height:48px"></span></div>
+                        <div class="weather-desc" id="main-desc">Загрузка...</div>
+                        <div class="feels-like" id="main-feels">--</div>
+                    </div>
+                </div>
+                <div class="weather-right">
+                    <div class="weather-stat">
+                        <div class="stat-icon">💧</div>
+                        <div class="stat-value" id="stat-humidity">--</div>
+                        <div class="stat-label">Влажность</div>
+                    </div>
+                    <div class="weather-stat">
+                        <div class="stat-icon">💨</div>
+                        <div class="stat-value" id="stat-wind">--</div>
+                        <div class="stat-label">Ветер</div>
+                    </div>
+                    <div class="weather-stat">
+                        <div class="stat-icon">🌡️</div>
+                        <div class="stat-value" id="stat-pressure">--</div>
+                        <div class="stat-label">Давление</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid" id="detail-cards">
+            <div class="card fade-in">
+                <div class="card-header">
+                    <div class="card-icon icon-blue">👁️</div>
+                    <div class="card-label">Видимость</div>
+                </div>
+                <div class="card-value" id="card-visibility">--</div>
+                <div class="card-sub" id="card-visibility-sub">--</div>
+            </div>
+            <div class="card fade-in">
+                <div class="card-header">
+                    <div class="card-icon icon-purple">☁️</div>
+                    <div class="card-label">Облачность</div>
+                </div>
+                <div class="card-value" id="card-cloud">--</div>
+                <div class="progress-bar"><div class="fill fill-blue" id="cloud-bar" style="width:0%"></div></div>
+            </div>
+            <div class="card fade-in">
+                <div class="card-header">
+                    <div class="card-icon icon-cyan">💧</div>
+                    <div class="card-label">Влажность</div>
+                </div>
+                <div class="card-value" id="card-humidity">--</div>
+                <div class="progress-bar"><div class="fill fill-green" id="humidity-bar" style="width:0%"></div></div>
+            </div>
+            <div class="card fade-in">
+                <div class="card-header">
+                    <div class="card-icon icon-orange">☀️</div>
+                    <div class="card-label">UV-индекс</div>
+                </div>
+                <div class="card-value" id="card-uv">--</div>
+                <div class="card-sub" id="card-uv-sub">--</div>
+            </div>
+            <div class="card fade-in">
+                <div class="card-header">
+                    <div class="card-icon icon-green">🌬️</div>
+                    <div class="card-label">Направление ветра</div>
+                </div>
+                <div class="card-value" id="card-wind-dir">--</div>
+                <div class="card-sub" id="card-wind-dir-sub">--</div>
+            </div>
+            <div class="card fade-in">
+                <div class="card-header">
+                    <div class="card-icon icon-pink">🌧️</div>
+                    <div class="card-label">Осадки</div>
+                </div>
+                <div class="card-value" id="card-precip">--</div>
+                <div class="card-sub" id="card-precip-sub">--</div>
+            </div>
+        </div>
+
+        <div class="forecast-section fade-in">
+            <div class="forecast-title">📅 Прогноз на сегодня</div>
+            <div class="forecast-row" id="hourly-forecast"></div>
+        </div>
+
+        <div class="forecast-section fade-in">
+            <div class="forecast-title">🗓️ Прогноз на 7 дней</div>
+            <div class="forecast-row" id="daily-forecast"></div>
+        </div>
+
+        <footer>
+            Данные: <a href="https://open-meteo.com/" target="_blank">Open-Meteo API</a> &middot; Обновление каждые 10 мин
+        </footer>
+    </div>
+
+    <script>
+        const LAT = 44.0486;
+        const LON = 43.0594;
+        const UPDATE_INTERVAL = 10 * 60 * 1000; // 10 minutes
+
+        // Weather code to emoji & description (WMO codes)
+        const WMO = {
+            0:  { icon: '☀️', desc: 'Ясно' },
+            1:  { icon: '🌤️', desc: 'Преимущественно ясно' },
+            2:  { icon: '⛅', desc: 'Переменная облачность' },
+            3:  { icon: '☁️', desc: 'Пасмурно' },
+            45: { icon: '🌫️', desc: 'Туман' },
+            48: { icon: '🌫️', desc: 'Изморозь' },
+            51: { icon: '🌦️', desc: 'Лёгкая морось' },
+            53: { icon: '🌦️', desc: 'Морось' },
+            55: { icon: '🌧️', desc: 'Сильная морось' },
+            56: { icon: '🌧️', desc: 'Ледяная морось' },
+            57: { icon: '🌧️', desc: 'Сильная ледяная морось' },
+            61: { icon: '🌦️', desc: 'Небольшой дождь' },
+            63: { icon: '🌧️', desc: 'Дождь' },
+            65: { icon: '🌧️', desc: 'Сильный дождь' },
+            66: { icon: '🌧️', desc: 'Ледяной дождь' },
+            67: { icon: '🌧️', desc: 'Сильный ледяной дождь' },
+            71: { icon: '🌨️', desc: 'Небольшой снег' },
+            73: { icon: '❄️', desc: 'Снег' },
+            75: { icon: '❄️', desc: 'Сильный снег' },
+            77: { icon: '🌨️', desc: 'Снежные зёрна' },
+            80: { icon: '🌦️', desc: 'Небольшой ливень' },
+            81: { icon: '🌧️', desc: 'Ливень' },
+            82: { icon: '⛈️', desc: 'Сильный ливень' },
+            85: { icon: '🌨️', desc: 'Снежный ливень' },
+            86: { icon: '❄️', desc: 'Сильный снежный ливень' },
+            95: { icon: '⛈️', desc: 'Гроза' },
+            96: { icon: '⛈️', desc: 'Гроза с градом' },
+            99: { icon: '⛈️', desc: 'Гроза с сильным градом' },
+        };
+
+        function getWMO(code) {
+            return WMO[code] || { icon: '🌡️', desc: 'Неизвестно' };
+        }
+
+        function tempColor(t) {
+            if (t <= -5) return 'temp-cold';
+            if (t >= 25) return 'temp-warm';
+            return 'temp-neutral';
+        }
+
+        function uvLevel(uv) {
+            if (uv <= 2) return 'Низкий';
+            if (uv <= 5) return 'Умеренный';
+            if (uv <= 7) return 'Высокий';
+            if (uv <= 10) return 'Очень высокий';
+            return 'Экстремальный';
+        }
+
+        function windDirection(deg) {
+            const dirs = ['С', 'ССВ', 'СВ', 'ВСВ', 'В', 'ВЮВ', 'ЮВ', 'ЮЮВ', 'Ю', 'ЮЮЗ', 'ЮЗ', 'ЗЮЗ', 'З', 'ЗСЗ', 'СЗ', 'ССЗ'];
+            return dirs[Math.round(deg / 22.5) % 16];
+        }
+
+        function formatTime(isoStr) {
+            const d = new Date(isoStr);
+            return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatDay(isoStr) {
+            const d = new Date(isoStr);
+            return d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+        }
+
+        function hPaToMmHg(hpa) {
+            return Math.round(hpa * 0.750062);
+        }
+
+        async function fetchWeather() {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}`
+                + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,surface_pressure,uv_index,visibility`
+                + `&hourly=temperature_2m,weather_code,wind_speed_10m`
+                + `&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_sum,uv_index_max`
+                + `&timezone=Europe%2FMoscow&forecast_days=7`;
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                renderWeather(data);
+            } catch (err) {
+                console.error('Weather fetch error:', err);
+                document.getElementById('main-desc').textContent = 'Ошибка загрузки данных';
+            }
+        }
+
+        function renderWeather(data) {
+            const c = data.current;
+            const wmo = getWMO(c.weather_code);
+
+            // Main card
+            document.getElementById('main-icon').textContent = wmo.icon;
+            document.getElementById('main-temp').innerHTML =
+                `<span class="${tempColor(c.temperature_2m)}">${Math.round(c.temperature_2m)}</span><span class="unit">°C</span>`;
+            document.getElementById('main-desc').textContent = wmo.desc;
+            document.getElementById('main-feels').textContent =
+                `Ощущается как ${Math.round(c.apparent_temperature)}°C`;
+
+            // Stats
+            document.getElementById('stat-humidity').textContent = `${c.relative_humidity_2m}%`;
+            document.getElementById('stat-wind').textContent = `${Math.round(c.wind_speed_10m)} км/ч`;
+            document.getElementById('stat-pressure').textContent = `${hPaToMmHg(c.surface_pressure)}`;
+
+            // Detail cards
+            const vis = c.visibility / 1000;
+            document.getElementById('card-visibility').textContent = `${vis.toFixed(1)} км`;
+            document.getElementById('card-visibility-sub').textContent =
+                vis >= 10 ? 'Отличная' : vis >= 5 ? 'Хорошая' : vis >= 2 ? 'Средняя' : 'Плохая';
+
+            document.getElementById('card-cloud').textContent = `${c.cloud_cover}%`;
+            document.getElementById('cloud-bar').style.width = `${c.cloud_cover}%`;
+
+            document.getElementById('card-humidity').textContent = `${c.relative_humidity_2m}%`;
+            document.getElementById('humidity-bar').style.width = `${c.relative_humidity_2m}%`;
+
+            document.getElementById('card-uv').textContent = c.uv_index.toFixed(1);
+            document.getElementById('card-uv-sub').textContent = uvLevel(c.uv_index);
+
+            const dir = windDirection(c.wind_direction_10m);
+            document.getElementById('card-wind-dir').textContent = dir;
+            document.getElementById('card-wind-dir-sub').textContent = `${c.wind_direction_10m}°`;
+
+            document.getElementById('card-precip').textContent = `${c.precipitation} мм`;
+            document.getElementById('card-precip-sub').textContent =
+                c.precipitation === 0 ? 'Без осадков' : 'Есть осадки';
+
+            // Hourly forecast (next 24 hours)
+            const hourlyEl = document.getElementById('hourly-forecast');
+            const nowHour = new Date().getHours();
+            const hourly = data.hourly;
+            let html = '';
+            // Find current hour index
+            const nowISO = new Date().toISOString().slice(0, 13);
+            let startIdx = hourly.time.findIndex(t => t.startsWith(nowISO));
+            if (startIdx < 0) startIdx = 0;
+
+            for (let i = startIdx; i < Math.min(startIdx + 24, hourly.time.length); i++) {
+                const w = getWMO(hourly.weather_code[i]);
+                const isActive = i === startIdx;
+                html += `
+                    <div class="forecast-item${isActive ? ' active' : ''}">
+                        <div class="fc-time">${i === startIdx ? 'Сейчас' : formatTime(hourly.time[i])}</div>
+                        <div class="fc-icon">${w.icon}</div>
+                        <div class="fc-temp ${tempColor(hourly.temperature_2m[i])}">${Math.round(hourly.temperature_2m[i])}°</div>
+                    </div>`;
+            }
+            hourlyEl.innerHTML = html;
+
+            // Daily forecast
+            const dailyEl = document.getElementById('daily-forecast');
+            const daily = data.daily;
+            let dhtml = '';
+            for (let i = 0; i < daily.time.length; i++) {
+                const w = getWMO(daily.weather_code[i]);
+                const isToday = i === 0;
+                dhtml += `
+                    <div class="forecast-item${isToday ? ' active' : ''}" style="min-width:100px">
+                        <div class="fc-time">${isToday ? 'Сегодня' : formatDay(daily.time[i])}</div>
+                        <div class="fc-icon">${w.icon}</div>
+                        <div class="fc-temp">
+                            <span class="${tempColor(daily.temperature_2m_max[i])}">${Math.round(daily.temperature_2m_max[i])}°</span>
+                            <span style="color:var(--text-secondary);font-size:0.85rem"> / ${Math.round(daily.temperature_2m_min[i])}°</span>
+                        </div>
+                    </div>`;
+            }
+            dailyEl.innerHTML = dhtml;
+
+            // Update time
+            const now = new Date();
+            document.getElementById('update-time').textContent =
+                `Обновлено в ${now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+        }
+
+        // Initial fetch
+        fetchWeather();
+        // Auto-update
+        setInterval(fetchWeather, UPDATE_INTERVAL);
+    </script>
+</body>
+</html>
